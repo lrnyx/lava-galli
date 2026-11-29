@@ -1,0 +1,44 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 52e14a1b8dafe496b97cc57a17beec0b, type: 3}
+  m_Name: Level2
+  m_EditorClassIdentifier: LavaGalli.Runtime::LavaGalli.LevelConfig
+  levelNumber: 2
+  displayName: Charminar Bazaar
+  tagline: Weave through the bazaar before the lava swallows the Charminar.
+  nextScene: L3_TankBundFlyover
+  lavaStartY: -0.5
+  startDelay: 4
+  riseSpeed: 0.19
+  surgeInterval: 25
+  surgeDuration: 4
+  surgeMultiplier: 2.2
+  respawnLavaDrop: 5
+  platformSpeedMultiplier: 1
+  chaiSlowSeconds: 5
+  bangleDoubleJumpSeconds: 10
+  challenges:
+  - type: 0
+    pickup: 2
+    targetCount: 3
+    timeLimit: 0
+    description: 
+  - type: 1
+    pickup: 0
+    targetCount: 0
+    timeLimit: 160
+    description: 
+  - type: 3
+    pickup: 0
+    targetCount: 2
+    timeLimit: 0
+    description: 

@@ -16,27 +16,19 @@ to climb out. Along the way you complete challenges, collect items, and work thr
 
 ---
 
-## Setup (about 10 minutes)
+## Setup
 
-1. **Install an editor.** Open Unity Hub, go to Installs, then Install Editor, and pick **Unity 6 LTS (6000.0.x)**. Add the "Mac Build Support" module.
-2. **Create the project.** In Unity Hub, go to Projects, then New project, and pick the **Universal 3D (URP)** template.
-   Name it `LavaGalli` and set the location to this folder (`~/fit assignment `). Note that the folder name ends with a space.
-3. **Copy the game code in** while Unity is closed or open (it hot-reloads):
-   ```bash
-   cp -R "$HOME/fit assignment /LavaGalli-Code/Assets/_Game" "$HOME/fit assignment /LavaGalli/Assets/"
-   ```
-4. In Unity, check **Edit > Project Settings > Player > Active Input Handling**. It should be
-   *Input System Package (New)* or *Both*, which is the default in Unity 6.
-5. Run **Tools > Lava Galli > Build All Scenes**. This generates the MainMenu plus 3 level scenes, the materials and the LevelConfig
-   assets, and adds the scenes to Build Settings.
-6. Open `Assets/_Game/Scenes/MainMenu` and press **Play**. Click inside the Game view to lock the mouse.
+1. **Install the editor:** in Unity Hub, install **Unity 6.3 LTS (6000.3.29f1)**. It's already installed on this Mac.
+2. **Open the project:** in Unity Hub, go to Projects, then Add, then "Add project from disk", and pick the `LavaGalli` folder in this repo.
+3. **Play:** press **Play**. It always starts from the main menu. You can also use **Tools > Lava Galli > Play Level 1 / 2 / 3** to jump straight into a level.
+4. **Change the levels:** to regenerate them after changing `LevelBuilder.cs`, stop Play and run **Tools > Lava Galli > Build All Scenes**.
 
 Controls: **WASD** to move · **mouse** to look · **Space** to jump (hold it for a higher jump) · **Esc** to pause · **R** to restart. A gamepad works too.
 
 ## How it's built
 
 ```
-Assets/_Game/Scripts/
+LavaGalli/Assets/_Game/Scripts/
   Core/        GameInput (new Input System wrapper), ZoneUtil (trigger-free zone checks)
   Player/      PlayerController (CharacterController: coyote time, jump buffer, variable jump,
                double jump, bounce, rides moving platforms), ThirdPersonCamera (orbit + wall collision)
@@ -49,6 +41,8 @@ Assets/_Game/Scripts/
                holding all difficulty numbers), SaveSystem (PlayerPrefs: stars, pearls, unlocks)
   UI/          UIFactory, HUD, MainMenu. All UI is built in code, so there's no prefab wiring.
   Editor/      LevelBuilder: procedural level generator (seeded, so it builds the same every time)
+               LevelBuilder.Graphics: post-processing (bloom, ACES, grading), sunset sky, procedural textures,
+               lava embers/smoke, merging the city into a few meshes. PlayFromMainMenu: Play buttons in the Tools menu.
   Tests/       Edit-mode tests for challenges and saving
 ```
 

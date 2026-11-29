@@ -1,0 +1,44 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 52e14a1b8dafe496b97cc57a17beec0b, type: 3}
+  m_Name: Level3
+  m_EditorClassIdentifier: LavaGalli.Runtime::LavaGalli.LevelConfig
+  levelNumber: 3
+  displayName: Tank Bund Flyover
+  tagline: Climb to the flyover above Hussain Sagar.
+  nextScene: 
+  lavaStartY: -0.5
+  startDelay: 4
+  riseSpeed: 0.26
+  surgeInterval: 18
+  surgeDuration: 4
+  surgeMultiplier: 2.4
+  respawnLavaDrop: 5
+  platformSpeedMultiplier: 1.25
+  chaiSlowSeconds: 5
+  bangleDoubleJumpSeconds: 10
+  challenges:
+  - type: 0
+    pickup: 0
+    targetCount: 14
+    timeLimit: 0
+    description: 
+  - type: 1
+    pickup: 0
+    targetCount: 0
+    timeLimit: 210
+    description: 
+  - type: 2
+    pickup: 0
+    targetCount: 0
+    timeLimit: 0
+    description: 

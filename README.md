@@ -91,6 +91,9 @@ LavaGalli/Assets/_Game/Scripts/
                PlayFromMainMenu: always start Play from the main menu; Play Level 1/2/3 menu items
                ShotTaker: renders screenshots of every scene (Tools → Lava Galli → Capture Screenshots)
   Tests/       Edit-mode tests for challenges, scoring and saving
+LavaGalli/Assets/_Game/Shaders/
+  Lava         flowing crust over glowing cracks      HeatHaze   shimmer above the lava
+  WindLit      swaying leaves, bunting and laundry    Glow       lamp halos and sunbeams
 ```
 
 Which script goes on which GameObject is listed in section 3 of the [project report](docs/Lava_Galli_Project_Report.pdf).

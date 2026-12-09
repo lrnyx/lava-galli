@@ -26,11 +26,204 @@ namespace LavaGalli.EditorTools
             if (GraphicsSettings.currentRenderPipeline is UniversalRenderPipelineAsset urp)
             {
                 urp.msaaSampleCount = 4;
-                urp.shadowDistance = 120f;
+                urp.shadowDistance = 80f;            // shorter range = crisper shadows near the player
                 urp.shadowCascadeCount = 4;
+                urp.supportsCameraOpaqueTexture = true; // heat haze reads the screen behind it
                 EditorUtility.SetDirty(urp);
             }
         }
+
+        // ================================================================ custom shaders
+
+        static Material WindMat(string name, Color color, float sway, float flutter, float speed = 1.3f)
+        {
+            var m = Mat(name, color, 0.2f);
+            var s = Shader.Find("LavaGalli/WindLit");
+            if (s == null) return m;
+            m.shader = s;
+            m.SetColor("_BaseColor", color);
+            m.SetFloat("_WindStrength", sway);
+            m.SetFloat("_Flutter", flutter);
+            m.SetFloat("_WindSpeed", speed);
+            EditorUtility.SetDirty(m);
+            return m;
+        }
+
+        static Material GlowMat(string name, Color hdr, float shape, float softness)
+        {
+            string path = $"{MatDir}/G_{name}.mat";
+            var shader = Shader.Find("LavaGalli/Glow");
+            var m = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (m == null) { m = new Material(shader); AssetDatabase.CreateAsset(m, path); }
+            else m.shader = shader;
+            m.SetColor("_Color", hdr);
+            m.SetFloat("_Shape", shape);
+            m.SetFloat("_Softness", softness);
+            m.renderQueue = (int)RenderQueue.Transparent;
+            EditorUtility.SetDirty(m);
+            return m;
+        }
+
+        /// <summary>A soft camera-facing halo (kept outside the merged city so it can billboard).</summary>
+        static void Halo(Transform parent, Vector3 pos, float size, Material mat)
+        {
+            var go = Prim(PrimitiveType.Quad, "Halo", parent, pos, Vector3.one * size, mat);
+            var r = go.GetComponent<MeshRenderer>();
+            r.shadowCastingMode = ShadowCastingMode.Off;
+            r.receiveShadows = false;
+        }
+
+        /// <summary>Faint sunbeams slanting down into the lane, lined up with the sun.</summary>
+        static void AddLightShafts(Transform parent, List<Vector3> path, float z0, float z1)
+        {
+            Vector3 sunDir = (Quaternion.Euler(38f, -30f, 0f) * Vector3.forward).normalized;
+            Vector3 normal = Vector3.Cross(Vector3.right, sunDir).normalized;
+            var mat = GlowMat("Sunbeam", new Color(1f, 0.8f, 0.55f) * 0.11f, 1f, 1.4f);
+            for (float z = z0 + 12f; z < z1 - 8f; z += Lerp(14f, 22f, (float)rng.NextDouble()))
+            {
+                float len = Lerp(22f, 32f, (float)rng.NextDouble());
+                Vector3 centre = new Vector3(Lerp(-3f, 3f, (float)rng.NextDouble()), PathHeightAt(path, z) + 5f, z);
+                var go = Prim(PrimitiveType.Quad, "Sun Shaft", parent, centre, new Vector3(Lerp(1.5f, 3.5f, (float)rng.NextDouble()), len, 1f), mat);
+                go.transform.rotation = Quaternion.LookRotation(normal, -sunDir);
+                var r = go.GetComponent<MeshRenderer>();
+                r.shadowCastingMode = ShadowCastingMode.Off;
+                r.receiveShadows = false;
+            }
+        }
+
+        /// <summary>Upright shimmer sheets riding on the lava surface along the lane.</summary>
+        static void AddHeatHaze(GameObject lava, float z0, float z1)
+        {
+            var shader = Shader.Find("LavaGalli/HeatHaze");
+            if (shader == null) return;
+            string path = $"{MatDir}/HeatHaze.mat";
+            var m = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (m == null) { m = new Material(shader); AssetDatabase.CreateAsset(m, path); }
+            else m.shader = shader;
+            m.SetTexture("_NoiseTex", Tex("HazeNoise", 128, (u, v) => new Color(Fractal(u, v, 4, 3), Fractal(u + 0.43f, v + 0.17f, 4, 3), 0.5f)));
+            m.renderQueue = (int)RenderQueue.Transparent - 10;
+            EditorUtility.SetDirty(m);
+
+            Vector3 s = lava.transform.lossyScale;
+            for (float z = z0; z < z1; z += 7f)
+            {
+                var go = GameObject.CreatePrimitive(PrimitiveType.Quad);
+                go.name = "Heat Haze";
+                Object.DestroyImmediate(go.GetComponent<Collider>());
+                go.transform.SetParent(lava.transform, false);
+                go.transform.localPosition = lava.transform.InverseTransformPoint(new Vector3(0f, lava.transform.position.y, z));
+                go.transform.localScale = new Vector3(LaneHalfWidth * 2f / s.x, 2.6f / s.y, 1f);
+                var r = go.GetComponent<MeshRenderer>();
+                r.sharedMaterial = m;
+                r.shadowCastingMode = ShadowCastingMode.Off;
+                r.receiveShadows = false;
+            }
+        }
+
+        // ================================================================ bump maps
+
+        /// <summary>Tangent-space normal map from a tileable height field (wraps at the edges).</summary>
+        static Texture2D NormalTex(string name, int size, System.Func<float, float, float> height, float strength)
+        {
+            if (Textures.TryGetValue(name, out var cached) && cached != null) return cached;
+            var h = new float[size * size];
+            for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+                h[y * size + x] = height((x + 0.5f) / size, (y + 0.5f) / size);
+            float H(int x, int y) => h[((y % size + size) % size) * size + ((x % size + size) % size)];
+
+            Directory.CreateDirectory(TexDir);
+            string path = $"{TexDir}/{name}.png";
+            var t = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            var px = new Color[size * size];
+            for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+            {
+                float dx = (H(x + 1, y) - H(x - 1, y)) * strength;
+                float dy = (H(x, y + 1) - H(x, y - 1)) * strength;
+                Vector3 n = new Vector3(-dx, -dy, 1f).normalized;
+                px[y * size + x] = new Color(n.x * 0.5f + 0.5f, n.y * 0.5f + 0.5f, n.z * 0.5f + 0.5f, 1f);
+            }
+            t.SetPixels(px);
+            t.Apply();
+            File.WriteAllBytes(path, t.EncodeToPNG());
+            Object.DestroyImmediate(t);
+            AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceUpdate);
+            if (AssetImporter.GetAtPath(path) is TextureImporter imp)
+            {
+                imp.textureType = TextureImporterType.NormalMap;
+                imp.wrapMode = TextureWrapMode.Repeat;
+                imp.mipmapEnabled = true;
+                imp.anisoLevel = 4;
+                imp.SaveAndReimport();
+            }
+            var tex = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+            Textures[name] = tex;
+            return tex;
+        }
+
+        /// <summary>The bump map that goes with one of the generated colour textures, if any.</summary>
+        static (Texture2D map, float scale) NormalFor(Texture tex)
+        {
+            if (tex == null) return (null, 0f);
+            switch (tex.name)
+            {
+                case "Plaster": return (NormalTex("Plaster_N", 256, PlasterHeight, 3f), 0.3f);
+                case "Asphalt": return (NormalTex("Asphalt_N", 256, AsphaltHeight, 4f), 0.5f);
+                case "Wood": return (NormalTex("Wood_N", 128, WoodHeight, 3f), 0.5f);
+                case "Brick": return (NormalTex("Brick_N", 512, BrickHeight, 10f), 1f);
+                default: return (null, 0f);
+            }
+        }
+
+        static float PlasterHeight(float u, float v)
+        {
+            float fine = Fractal(u, v, 64, 2);   // sand-grain roughness only; big blotches read as rot
+            float crack = Mathf.Pow(1f - Mathf.Abs(Fractal(u + 0.61f, v + 0.13f, 6, 3) * 2f - 1f), 40f);
+            return fine * 0.6f - crack * 0.25f;
+        }
+
+        static float AsphaltHeight(float u, float v)
+        {
+            float grain = Fractal(u, v, 64, 2);
+            float crack = Mathf.Pow(1f - Mathf.Abs(Fractal(u + 0.2f, v, 4, 3) * 2f - 1f), 30f);
+            return grain * 0.7f - crack;
+        }
+
+        static float WoodHeight(float u, float v)
+        {
+            float grain = Mathf.Sin((v * 40f + Fractal(u, v, 4, 3) * 6f) * Mathf.PI) * 0.5f + 0.5f;
+            return grain * 0.6f + Fractal(u, v, 32, 2) * 0.4f;
+        }
+
+        // ---- exposed brick (old-city houses): 32 courses x 8 bricks per tile, half-brick bond
+
+        const int BrickRows = 32, BrickCols = 8;
+
+        static float BrickHeight(float u, float v)
+        {
+            float row = v * BrickRows;
+            int r = Mathf.FloorToInt(row);
+            float col = u * BrickCols + (r % 2 == 0 ? 0f : 0.5f);
+            float fy = row - r, fx = col - Mathf.Floor(col);
+            float mortar = Mathf.Min(Mathf.Min(fy, 1f - fy) * 4f, Mathf.Min(fx, 1f - fx) * 16f); // ~0 in the joints
+            float face = Mathf.SmoothStep(0f, 0.35f, mortar);
+            return face * (0.8f + 0.2f * Fractal(u, v, 64, 2));
+        }
+
+        static Texture2D BrickTex() => Tex("Brick", 512, (u, v) =>
+        {
+            float row = v * BrickRows;
+            int r = Mathf.FloorToInt(row);
+            float col = u * BrickCols + (r % 2 == 0 ? 0f : 0.5f);
+            int c = Mathf.FloorToInt(col);
+            float face = BrickHeight(u, v);
+            float tone = Hash(((c % BrickCols) + BrickCols) % BrickCols, r);
+            Color brick = Color.Lerp(new Color(0.62f, 0.27f, 0.18f), new Color(0.78f, 0.42f, 0.28f), tone);
+            brick *= 0.85f + 0.15f * Fractal(u, v, 32, 3);
+            Color mortar = new Color(0.78f, 0.74f, 0.66f);
+            return Color.Lerp(mortar, brick, Mathf.SmoothStep(0.2f, 0.6f, face));
+        });
 
         static VolumeProfile BuildVolumeProfile()
         {
@@ -148,6 +341,14 @@ namespace LavaGalli.EditorTools
             var m = Mat("Lava", Color.white, 0.82f, new Color(2.6f, 0.8f, 0.12f),
                 Tex("LavaBase", 256, LavaBasePixel), new Vector2(8f, 8f));
             m.SetTexture("_EmissionMap", Tex("LavaGlow", 256, LavaGlowPixel));
+            var molten = Shader.Find("LavaGalli/Lava");
+            if (molten != null && m.shader != molten)
+            {
+                m.shader = molten;
+                m.SetColor("_BaseColor", Color.white);
+                m.SetColor("_EmissionColor", new Color(2.6f, 0.8f, 0.12f));
+                EditorUtility.SetDirty(m);
+            }
             return m;
         }
 

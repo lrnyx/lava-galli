@@ -166,10 +166,17 @@ often each street object appears. The builder then:
 
 `LevelBuilder.Graphics` sets up the look:
 
-- **Lighting:** a warm late-afternoon sun with soft shadows (4 cascades, 120 m), procedural sunset
-  skybox, three-colour ambient light, light fog.
+- **Lighting:** a warm late-afternoon sun with soft shadows (4 cascades, 80 m), procedural sunset
+  skybox, three-colour ambient light, light fog, and screen-space ambient occlusion so corners and contact points darken.
 - **Post-processing** (URP Volume): ACES tonemapping, bloom, colour adjustments, white balance, vignette, film grain, plus SMAA and 4× MSAA.
-- **Textures:** plaster, asphalt, wood and lava are generated from tileable noise and saved as PNGs.
+- **Textures:** plaster, asphalt, wood, brick and lava are generated from tileable noise and saved as PNGs. Each surface
+  texture also gets a generated **bump (normal) map**, so plaster grain, brick joints, wood grain and road cracks catch the light.
+  Some old-city houses use exposed brick.
+- **Custom shaders** (`Assets/_Game/Shaders`), all written for URP:
+  - `Lava`: two layers of dark crust drift in different directions over glowing cracks, so the lava looks like it is flowing.
+  - `HeatHaze`: upright sheets riding on the lava that wobble the picture behind them (reads the camera's opaque texture).
+  - `WindLit`: leaves, bunting and laundry sway and flutter in the wind (vertex animation, with shadows).
+  - `Glow`: soft halos around street lamps and faint sunbeams slanting into the lane.
 - **Particles:** glowing embers and smoke rising from the lava.
 - **Rounded models:** `LevelBuilder.Meshes` replaces Unity's sharp cubes with bevelled boxes, so edges catch the
   light and objects look like finished low-poly models instead of placeholder blocks. Foliage uses a light
@@ -183,6 +190,8 @@ often each street object appears. The builder then:
 ![The player character, with Level 1 behind](images/L1_OldCity_player.jpg){width=80%}
 
 ![Level 3, Tank Bund Flyover: riding an auto up through the lane](images/L3_TankBundFlyover_mid.jpg){width=90%}
+
+![The custom lava shader: cooling crust over glowing cracks](images/lava.jpg){width=90%}
 
 ## Step 10 — Testing
 

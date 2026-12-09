@@ -25,6 +25,7 @@ namespace LavaGalli.EditorTools
 
         static readonly Dictionary<string, Material> Mats = new Dictionary<string, Material>();
         static VolumeProfile volumeProfile;
+        static Transform fxRoot;   // glows and shafts: kept out of the merged city so they can billboard
         static System.Random rng;
 
         enum Kind { Bench, ParkedAuto, MovingAuto, PushCart, ChaiStall, Crates, Tarp, WaterTank }
@@ -164,6 +165,7 @@ namespace LavaGalli.EditorTools
         static string BuildMenuScene()
         {
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            fxRoot = null;
             RoundedCache.Clear();
             var camGo = new GameObject("Main Camera", typeof(Camera), typeof(AudioListener));
             camGo.tag = "MainCamera";
@@ -209,6 +211,7 @@ namespace LavaGalli.EditorTools
             var platformsRoot = new GameObject("Platforms").transform; platformsRoot.SetParent(level);
             var pickupsRoot = new GameObject("Pickups").transform; pickupsRoot.SetParent(level);
             var cityRoot = new GameObject("City").transform; cityRoot.SetParent(level);
+            fxRoot = new GameObject("Light FX").transform; fxRoot.SetParent(level);
 
             // ---------------- path of platforms
             var path = new List<Vector3>();          // top centres, used to size buildings
@@ -290,12 +293,14 @@ namespace LavaGalli.EditorTools
             BuildStreet(cityRoot, -15f, endZ);
             BuildBuildings(cityRoot, spec, path, -15f, endZ);
             CombineStatic(cityRoot, spec.scene);
+            AddLightShafts(fxRoot, path, -15f, endZ);
 
             // ---------------- lava
             float len = endZ + 30f;
             var lavaGo = Prim(PrimitiveType.Plane, "Lava", level, new Vector3(0, cfg.lavaStartY, len * 0.5f - 25f), new Vector3(6f, 1f, len / 10f), LavaMat());
             var lava = lavaGo.AddComponent<LavaRiser>();
             AddLavaParticles(lavaGo, LaneHalfWidth * 2f + 2f);
+            AddHeatHaze(lavaGo, -10f, endZ);
             var lavaLight = new GameObject("Lava Glow").AddComponent<Light>();
             lavaLight.transform.SetParent(lavaGo.transform, false);
             lavaLight.transform.localPosition = new Vector3(0, 0.5f, 0);
@@ -662,6 +667,8 @@ namespace LavaGalli.EditorTools
                 Prim(PrimitiveType.Cylinder, "Lamp Post", parent, new Vector3(sx * (LaneHalfWidth - 0.7f), 3f, z + 6f), new Vector3(0.12f, 3f, 0.12f), iron);
                 Prim(PrimitiveType.Cube, "Lamp Arm", parent, new Vector3(sx * (LaneHalfWidth - 1.3f), 5.95f, z + 6f), new Vector3(1.2f, 0.08f, 0.08f), iron);
                 Prim(PrimitiveType.Cube, "Lamp", parent, new Vector3(sx * (LaneHalfWidth - 1.85f), 5.85f, z + 6f), new Vector3(0.5f, 0.12f, 0.25f), lamp);
+                if (fxRoot != null)
+                    Halo(fxRoot, new Vector3(sx * (LaneHalfWidth - 1.85f), 5.72f, z + 6f), 2.2f, GlowMat("LampHalo", new Color(1f, 0.7f, 0.35f) * 0.55f, 0f, 2.2f));
                 BuildTree(parent, new Vector3(sx * (LaneHalfWidth - 0.55f), 0.16f, z));
             }
         }
@@ -672,8 +679,8 @@ namespace LavaGalli.EditorTools
             var bark = Mat("Bark", Hex("5B4636"), 0.15f, null, WoodTex(), new Vector2(1f, 3f));
             bool gulmohar = rng != null && rng.NextDouble() < 0.3;
             var leaves = gulmohar
-                ? new[] { Mat("Gulmohar", Hex("E2462B"), 0.25f), Mat("GulmoharDeep", Hex("C1301C"), 0.25f), Mat("LeafLight", Hex("5E9E3A"), 0.25f) }
-                : new[] { Mat("LeafDark", Hex("2F6B2F"), 0.25f), Mat("LeafLight", Hex("5E9E3A"), 0.25f), Mat("LeafMid", Hex("467F31"), 0.25f) };
+                ? new[] { WindMat("Gulmohar", Hex("E2462B"), 0.07f, 0f), WindMat("GulmoharDeep", Hex("C1301C"), 0.07f, 0f), WindMat("LeafLight", Hex("5E9E3A"), 0.07f, 0f) }
+                : new[] { WindMat("LeafDark", Hex("2F6B2F"), 0.07f, 0f), WindMat("LeafLight", Hex("5E9E3A"), 0.07f, 0f), WindMat("LeafMid", Hex("467F31"), 0.07f, 0f) };
             float h = 3.4f + (rng != null ? (float)rng.NextDouble() : 0.5f) * 1.2f;
             float lean = -Mathf.Sign(foot.x) * 6f;   // lean out over the lane a little
             Prim(PrimitiveType.Cylinder, "Trunk", parent, foot + new Vector3(0, h * 0.5f, 0), new Vector3(0.28f, h * 0.5f, 0.28f), bark, euler: new Vector3(0, 0, lean));
@@ -703,8 +710,8 @@ namespace LavaGalli.EditorTools
             var glass = Mat("WindowGlass", Hex("4A6074"), 0.93f, null, null, null, 0.55f);  // metallic, so it mirrors the sunset sky
             var curtainMats = new[] { Mat("CurtainRose", Hex("D96C75"), 0.2f), Mat("CurtainTeal", Hex("3F8F8A"), 0.2f), Mat("CurtainSaffron", Hex("E9A23B"), 0.2f), Mat("CurtainLilac", Hex("9C89B8"), 0.2f) };
             var potMat = Mat("TerracottaPot", Hex("B5582E"), 0.2f);
-            var leafMats = new[] { Mat("LeafDark", Hex("2F6B2F"), 0.25f), Mat("LeafLight", Hex("5E9E3A"), 0.25f) };
-            var clothMats = new[] { Mat("Cloth0", Hex("E63946")), Mat("Cloth1", Hex("2A9D8F")), Mat("Cloth2", Hex("F4A261")), Mat("Cloth3", Hex("8338EC")), Mat("Cloth4", Hex("FFFFFF")) };
+            var leafMats = new[] { WindMat("LeafDark", Hex("2F6B2F"), 0.07f, 0f), WindMat("LeafLight", Hex("5E9E3A"), 0.07f, 0f) };
+            var clothMats = new[] { WindMat("Cloth0", Hex("E63946"), 0.03f, 0.025f, 1.6f), WindMat("Cloth1", Hex("2A9D8F"), 0.03f, 0.025f, 1.6f), WindMat("Cloth2", Hex("F4A261"), 0.03f, 0.025f, 1.6f), WindMat("Cloth3", Hex("8338EC"), 0.03f, 0.025f, 1.6f), WindMat("Cloth4", Hex("FFFFFF"), 0.03f, 0.025f, 1.6f) };
             var lit = Mat("WindowLit", Hex("FFD9A0"), 0.4f, Hex("FFB347") * 0.9f);
             var frame = Mat("WindowFrame", Hex("EFE8DA"), 0.25f);
             var shutterMats = new[] { Mat("ShutterGreen", Hex("2E7D5B"), 0.3f, null, wood), Mat("ShutterBlue", Hex("2F6690"), 0.3f, null, wood), Mat("ShutterMaroon", Hex("7A1F2B"), 0.3f, null, wood) };
@@ -732,6 +739,8 @@ namespace LavaGalli.EditorTools
                     float x = side * (LaneHalfWidth + depth * 0.5f);
                     var colour = spec.palette[rng.Next(spec.palette.Length)];
                     var wall = Mat("Wall_" + ColorUtility.ToHtmlStringRGB(colour), colour, 0.1f, null, plaster, new Vector2(1f, Mathf.Max(1f, h / 8f)));
+                    if (spec.landmark != Landmark.Flyover && rng.NextDouble() < 0.22) // old exposed-brick house
+                        wall = Mat("Wall_Brick", new Color(0.95f, 0.93f, 0.9f), 0.08f, null, BrickTex(), new Vector2(1f, 2f));
 
                     Prim(PrimitiveType.Cube, "Building", parent, new Vector3(x, h * 0.5f, cz), new Vector3(depth, h, w - 0.3f), wall, keepCollider: true);
                     Prim(PrimitiveType.Cube, "Cornice", parent, new Vector3(x, h + 0.15f, cz), new Vector3(depth + 0.3f, 0.3f, w - 0.1f), cornice);
@@ -823,8 +832,8 @@ namespace LavaGalli.EditorTools
             var wire = Mat("Wire", Hex("111111"), 0.2f);
             var flagMats = new[]
             {
-                Mat("FlagSaffron", Hex("FF9933"), 0.3f), Mat("FlagWhite", Hex("F8F8F8"), 0.3f), Mat("FlagGreen", Hex("138808"), 0.3f),
-                Mat("FlagPink", Hex("FF4F9A"), 0.3f), Mat("FlagYellow", Hex("FFD60A"), 0.3f), Mat("FlagBlue", Hex("3A86FF"), 0.3f)
+                WindMat("FlagSaffron", Hex("FF9933"), 0.05f, 0.03f, 2f), WindMat("FlagWhite", Hex("F8F8F8"), 0.05f, 0.03f, 2f), WindMat("FlagGreen", Hex("138808"), 0.05f, 0.03f, 2f),
+                WindMat("FlagPink", Hex("FF4F9A"), 0.05f, 0.03f, 2f), WindMat("FlagYellow", Hex("FFD60A"), 0.05f, 0.03f, 2f), WindMat("FlagBlue", Hex("3A86FF"), 0.05f, 0.03f, 2f)
             };
             float span = LaneHalfWidth * 2f;
             for (float z = z0 + 10f; z < z1 - 10f; z += 13f)
@@ -955,6 +964,18 @@ namespace LavaGalli.EditorTools
             if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", metallic);
             m.mainTexture = tex;
             m.mainTextureScale = tiling ?? Vector2.one;
+            var (bump, bumpScale) = NormalFor(tex);
+            if (bump != null && m.HasProperty("_BumpMap"))
+            {
+                m.SetTexture("_BumpMap", bump);
+                m.SetFloat("_BumpScale", bumpScale);
+                m.EnableKeyword("_NORMALMAP");
+            }
+            else if (m.HasProperty("_BumpMap"))
+            {
+                m.SetTexture("_BumpMap", null);
+                m.DisableKeyword("_NORMALMAP");
+            }
             if (emission.HasValue)
             {
                 m.EnableKeyword("_EMISSION");

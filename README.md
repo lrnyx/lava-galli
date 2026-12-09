@@ -26,7 +26,7 @@ Works on **macOS or Windows**.
    Any Unity 6.3 LTS version should work too. If Hub offers to upgrade the project, accept.
 3. **Get the code:**
    ```bash
-   git clone [repo URL]
+   git clone https://github.com/palakora123/lava-galli.git
    ```
    or click **Code → Download ZIP** on GitHub and unzip it.
 4. **Open the project:** in Unity Hub, go to **Projects → Add → Add project from disk** and pick the **`LavaGalli`** folder

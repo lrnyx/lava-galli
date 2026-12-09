@@ -82,5 +82,5 @@ Then start Level 2 briefly to show moving autos, crumbling crates and a bouncy t
 **YouTube description template:**
 
 > Lava Galli — a 3D lava-escape platformer set in Hyderabad, made in Unity 6 (URP) for the Foundations of Immersive Technology course.
-> GitHub (code + report + run instructions): [repo URL]
+> GitHub (code + report + run instructions): https://github.com/palakora123/lava-galli
 > 0:00 Intro · 0:30 Plan · 1:15 Project setup · 2:15 Player · 3:15 Lava · 4:00 Platforms & pickups · 5:15 Challenges & UI · 6:00 Level builder & graphics · 7:00 Tests · 7:20 Demo

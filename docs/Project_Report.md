@@ -9,7 +9,7 @@ date: "December 2026"
 
 | Item | Link |
 |---|---|
-| GitHub repository | **[paste GitHub repo URL here]** |
+| GitHub repository | <https://github.com/palakora123/lava-galli> |
 | Explainer video (YouTube) | **[paste YouTube URL here]** |
 
 ## Third-party assets and packages
@@ -206,7 +206,7 @@ GameObject, so that a level can also be put together **by hand**.
 **Option A — use our repository (quickest):**
 
 1. Install Unity Hub and editor **6000.3.29f1**.
-2. Clone the repo: `git clone [repo URL]`.
+2. Clone the repo: `git clone https://github.com/palakora123/lava-galli.git`.
 3. Unity Hub → **Add → Add project from disk** → select the `LavaGalli` folder. Open it (the first import takes a few minutes).
 4. Press **Play**. The game always starts from the main menu (the `PlayFromMainMenu` editor script does this).
    **Tools → Lava Galli → Play Level 1/2/3** jumps straight into a level.

@@ -39,6 +39,10 @@ levels of increasing difficulty**.
 
 ![Main menu with the three levels, stars and best pearls](images/main_menu.jpg){width=90%}
 
+![Level 1, Old City Galli: the start of the climb](images/L1_OldCity_start.jpg){width=90%}
+
+![Level 2, Charminar Bazaar: the route of autos, carts and crates up the lane](images/L2_CharminarBazaar_side.jpg){width=90%}
+
 | Level | Setting | New mechanics | Lava |
 |---|---|---|---|
 | 1 | Old City Galli | parked autos, benches, carts, chai-stall checkpoints | slow and steady (0.12 m/s) |
@@ -167,7 +171,18 @@ often each street object appears. The builder then:
 - **Post-processing** (URP Volume): ACES tonemapping, bloom, colour adjustments, white balance, vignette, film grain, plus SMAA and 4× MSAA.
 - **Textures:** plaster, asphalt, wood and lava are generated from tileable noise and saved as PNGs.
 - **Particles:** glowing embers and smoke rising from the lava.
+- **Rounded models:** `LevelBuilder.Meshes` replaces Unity's sharp cubes with bevelled boxes, so edges catch the
+  light and objects look like finished low-poly models instead of placeholder blocks. Foliage uses a light
+  42-vertex sphere.
+- **Street life:** neem and gulmohar trees, potted plants on window sills, curtains, laundry drying on balconies,
+  bunting and tangled wires.
+- **Player character:** a kurta-and-topi character with a face, separate arms and legs, and a procedural
+  run / jump animation (`PlayerAnimator`).
 - **Performance:** all the static buildings in a level are merged into a few meshes (one per material).
+
+![The player character, with Level 1 behind](images/L1_OldCity_player.jpg){width=80%}
+
+![Level 3, Tank Bund Flyover: riding an auto up through the lane](images/L3_TankBundFlyover_mid.jpg){width=90%}
 
 ## Step 10 — Testing
 
@@ -184,6 +199,7 @@ GameObject, so that a level can also be put together **by hand**.
 |---|---|---|
 | `LevelManager` | an empty GameObject named **LevelManager** (one per level scene) | At scene setup. Assign in the Inspector: `config` (a LevelConfig asset), `player`, `lava`, `cameraRig`, `startPoint`. It adds the `HUD` itself at runtime. |
 | `PlayerController` | the **Player** GameObject, which also needs a **CharacterController** (height 1.8, radius 0.35, center y 0.9) | At scene setup. Put the Player on layer **Ignore Raycast**. Assign `cameraTransform` = Main Camera. |
+| `PlayerAnimator` | the **Player** (next to `PlayerController`) | At scene setup. Assign `model` (the child holding all body parts) and the `hipL/hipR/shoulderL/shoulderR` pivot children. Visual only. |
 | `ThirdPersonCamera` | the **Main Camera** | At scene setup. Assign `target` = Player. |
 | `LavaRiser` | a large **Plane** named Lava, below the street (y = −0.5) | At scene setup. `LevelManager` copies the speeds from the LevelConfig at Start. |
 | `Platform` | the root of each static object (bench, parked auto, parked cart, chai stall) that has a **BoxCollider** | When placing the object. Put meshes under a child named `Visual`. |

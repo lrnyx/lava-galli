@@ -164,6 +164,7 @@ namespace LavaGalli.EditorTools
         static string BuildMenuScene()
         {
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            RoundedCache.Clear();
             var camGo = new GameObject("Main Camera", typeof(Camera), typeof(AudioListener));
             camGo.tag = "MainCamera";
             var cam = camGo.GetComponent<Camera>();
@@ -175,9 +176,15 @@ namespace LavaGalli.EditorTools
             AddGlobalVolume(volumeProfile);
 
             // A little auto-rickshaw on a lava pool behind the menu.
-            var lava = Prim(PrimitiveType.Plane, "Lava", null, new Vector3(0, 0, 0), new Vector3(3, 1, 3), LavaMat());
+            // a lava sea out to the horizon; its own material so the texture keeps the same scale as in the levels
+            var seaMat = new Material(LavaMat()) { name = "Lava Sea" };
+            seaMat.mainTextureScale = LavaMat().mainTextureScale * (40f / 3f);
+            var lava = Prim(PrimitiveType.Plane, "Lava", null, new Vector3(0, 0, 150f), new Vector3(40, 1, 40), seaMat);
             lava.AddComponent<LavaRiser>().riseSpeed = 0f;
-            AddLavaParticles(lava, 30f);
+            var near = new GameObject("Ember Area").transform;   // keep embers near the camera
+            near.position = new Vector3(0, 0, 6f);
+            near.localScale = new Vector3(3, 1, 3);
+            AddLavaParticles(near.gameObject, 30f);
             var auto = BuildAuto(null, new Vector3(0, 1.8f, 2f), false);
             auto.transform.eulerAngles = new Vector3(0, 35, 0);
             Object.DestroyImmediate(auto.GetComponent<Platform>());
@@ -194,6 +201,7 @@ namespace LavaGalli.EditorTools
         {
             rng = new System.Random(spec.seed);
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            RoundedCache.Clear();
             SetupSkyAndLight(true);
             AddGlobalVolume(volumeProfile);
 
@@ -578,17 +586,53 @@ namespace LavaGalli.EditorTools
             cc.stepOffset = 0.35f; cc.slopeLimit = 50f; cc.skinWidth = 0.05f;
             var pc = go.AddComponent<PlayerController>();
             var kurta = Mat("Kurta", Hex("FF8C1A"), 0.3f);
-            var skin = Mat("Skin", Hex("B5835A"), 0.3f);
-            var pants = Mat("Pants", Hex("F5F5F5"), 0.2f);
-            Prim(PrimitiveType.Capsule, "Body", go.transform, new Vector3(0, 0.95f, 0), new Vector3(0.65f, 0.55f, 0.55f), kurta);
-            Prim(PrimitiveType.Cube, "Legs", go.transform, new Vector3(0, 0.3f, 0), new Vector3(0.45f, 0.6f, 0.35f), pants);
-            Prim(PrimitiveType.Sphere, "Head", go.transform, new Vector3(0, 1.6f, 0), Vector3.one * 0.38f, skin);
-            Prim(PrimitiveType.Cylinder, "Topi", go.transform, new Vector3(0, 1.82f, 0), new Vector3(0.3f, 0.06f, 0.3f), Mat("Topi", Hex("FFFFFF")));
-            Prim(PrimitiveType.Capsule, "ArmL", go.transform, new Vector3(-0.4f, 1.0f, 0), new Vector3(0.17f, 0.33f, 0.17f), kurta, euler: new Vector3(0, 0, -12));
-            Prim(PrimitiveType.Capsule, "ArmR", go.transform, new Vector3(0.4f, 1.0f, 0), new Vector3(0.17f, 0.33f, 0.17f), kurta, euler: new Vector3(0, 0, 12));
-            Prim(PrimitiveType.Cube, "Dupatta", go.transform, new Vector3(0, 1.32f, -0.05f), new Vector3(0.62f, 0.12f, 0.5f), Mat("Dupatta", Hex("2A9D8F"), 0.3f), euler: new Vector3(0, 0, 15));
-            Prim(PrimitiveType.Cube, "Nose", go.transform, new Vector3(0, 1.6f, 0.19f), new Vector3(0.06f, 0.06f, 0.08f), skin);
-            foreach (Transform t in go.transform) t.gameObject.layer = 2;
+            var kurtaTrim = Mat("KurtaTrim", Hex("C8102E"), 0.3f);
+            var skin = Mat("Skin", Hex("B5835A"), 0.35f);
+            var pants = Mat("Pants", Hex("F5F1E6"), 0.2f);
+            var hair = Mat("Hair", Hex("1B1411"), 0.45f);
+            var dark = Mat("Eye", Hex("120D0B"), 0.8f);
+            var shoe = Mat("Chappal", Hex("5A3A22"), 0.3f);
+            var dupatta = Mat("Dupatta", Hex("2A9D8F"), 0.3f);
+
+            // everything visible lives under "Model" so the animator can bob it without moving the controller
+            var model = new GameObject("Model").transform;
+            model.SetParent(go.transform, false);
+            Transform Pivot(string n, Vector3 pos) { var t = new GameObject(n).transform; t.SetParent(model, false); t.localPosition = pos; return t; }
+
+            Prim(PrimitiveType.Cube, "Torso", model, new Vector3(0, 1.13f, 0), new Vector3(0.5f, 0.56f, 0.3f), kurta, round: 0.1f);
+            Prim(PrimitiveType.Cube, "Kurta Hem", model, new Vector3(0, 0.78f, 0), new Vector3(0.54f, 0.24f, 0.33f), kurta, round: 0.08f);
+            Prim(PrimitiveType.Cube, "Hem Trim", model, new Vector3(0, 0.67f, 0), new Vector3(0.55f, 0.04f, 0.34f), kurtaTrim, round: 0.015f);
+            Prim(PrimitiveType.Cube, "Placket", model, new Vector3(0, 1.22f, 0.152f), new Vector3(0.07f, 0.34f, 0.02f), kurtaTrim, round: 0.008f);
+            Prim(PrimitiveType.Cube, "Dupatta", model, new Vector3(0, 1.38f, 0), new Vector3(0.56f, 0.1f, 0.36f), dupatta, euler: new Vector3(0, 0, 12), round: 0.045f);
+            Prim(PrimitiveType.Cube, "Dupatta End", model, new Vector3(0.14f, 1.12f, -0.17f), new Vector3(0.14f, 0.46f, 0.04f), dupatta, round: 0.015f);
+
+            foreach (var side in new[] { -1f, 1f })
+            {
+                string s = side < 0 ? "L" : "R";
+                var hip = Pivot("Hip" + s, new Vector3(side * 0.12f, 0.7f, 0));
+                Prim(PrimitiveType.Cube, "Leg", hip, new Vector3(0, -0.3f, 0), new Vector3(0.17f, 0.6f, 0.19f), pants, round: 0.07f);
+                Prim(PrimitiveType.Cube, "Chappal", hip, new Vector3(0, -0.64f, 0.05f), new Vector3(0.17f, 0.08f, 0.3f), shoe, round: 0.035f);
+
+                var shoulder = Pivot("Shoulder" + s, new Vector3(side * 0.31f, 1.35f, 0));
+                Prim(PrimitiveType.Cube, "Sleeve", shoulder, new Vector3(side * 0.01f, -0.22f, 0), new Vector3(0.15f, 0.46f, 0.16f), kurta, round: 0.065f);
+                Prim(PrimitiveType.Sphere, "Hand", shoulder, new Vector3(side * 0.01f, -0.5f, 0), Vector3.one * 0.13f, skin);
+
+                Prim(PrimitiveType.Sphere, "Eye", model, new Vector3(side * 0.075f, 1.69f, 0.165f), new Vector3(0.055f, 0.065f, 0.03f), dark);
+                Prim(PrimitiveType.Sphere, "Ear", model, new Vector3(side * 0.185f, 1.66f, 0), new Vector3(0.05f, 0.09f, 0.07f), skin);
+            }
+            Prim(PrimitiveType.Cylinder, "Neck", model, new Vector3(0, 1.46f, 0), new Vector3(0.13f, 0.05f, 0.13f), skin);
+            Prim(PrimitiveType.Sphere, "Head", model, new Vector3(0, 1.66f, 0), new Vector3(0.36f, 0.38f, 0.35f), skin);
+            Prim(PrimitiveType.Sphere, "Hair", model, new Vector3(0, 1.72f, -0.025f), new Vector3(0.375f, 0.32f, 0.36f), hair);
+            Prim(PrimitiveType.Cylinder, "Topi", model, new Vector3(0, 1.83f, -0.01f), new Vector3(0.3f, 0.055f, 0.3f), Mat("Topi", Hex("FFFFFF"), 0.3f));
+            Prim(PrimitiveType.Sphere, "Nose", model, new Vector3(0, 1.63f, 0.175f), new Vector3(0.05f, 0.06f, 0.05f), skin);
+            Prim(PrimitiveType.Cube, "Moustache", model, new Vector3(0, 1.585f, 0.165f), new Vector3(0.13f, 0.025f, 0.03f), hair, round: 0.012f);
+
+            var anim = go.AddComponent<PlayerAnimator>();
+            anim.model = model;
+            anim.hipL = model.Find("HipL"); anim.hipR = model.Find("HipR");
+            anim.shoulderL = model.Find("ShoulderL"); anim.shoulderR = model.Find("ShoulderR");
+
+            foreach (var t in go.GetComponentsInChildren<Transform>(true)) t.gameObject.layer = 2;
             return pc;
         }
 
@@ -618,6 +662,30 @@ namespace LavaGalli.EditorTools
                 Prim(PrimitiveType.Cylinder, "Lamp Post", parent, new Vector3(sx * (LaneHalfWidth - 0.7f), 3f, z + 6f), new Vector3(0.12f, 3f, 0.12f), iron);
                 Prim(PrimitiveType.Cube, "Lamp Arm", parent, new Vector3(sx * (LaneHalfWidth - 1.3f), 5.95f, z + 6f), new Vector3(1.2f, 0.08f, 0.08f), iron);
                 Prim(PrimitiveType.Cube, "Lamp", parent, new Vector3(sx * (LaneHalfWidth - 1.85f), 5.85f, z + 6f), new Vector3(0.5f, 0.12f, 0.25f), lamp);
+                BuildTree(parent, new Vector3(sx * (LaneHalfWidth - 0.55f), 0.16f, z));
+            }
+        }
+
+        /// <summary>A neem tree (or a flowering gulmohar) on the footpath: trunk, a fork and a cluster of leafy blobs.</summary>
+        static void BuildTree(Transform parent, Vector3 foot)
+        {
+            var bark = Mat("Bark", Hex("5B4636"), 0.15f, null, WoodTex(), new Vector2(1f, 3f));
+            bool gulmohar = rng != null && rng.NextDouble() < 0.3;
+            var leaves = gulmohar
+                ? new[] { Mat("Gulmohar", Hex("E2462B"), 0.25f), Mat("GulmoharDeep", Hex("C1301C"), 0.25f), Mat("LeafLight", Hex("5E9E3A"), 0.25f) }
+                : new[] { Mat("LeafDark", Hex("2F6B2F"), 0.25f), Mat("LeafLight", Hex("5E9E3A"), 0.25f), Mat("LeafMid", Hex("467F31"), 0.25f) };
+            float h = 3.4f + (rng != null ? (float)rng.NextDouble() : 0.5f) * 1.2f;
+            float lean = -Mathf.Sign(foot.x) * 6f;   // lean out over the lane a little
+            Prim(PrimitiveType.Cylinder, "Trunk", parent, foot + new Vector3(0, h * 0.5f, 0), new Vector3(0.28f, h * 0.5f, 0.28f), bark, euler: new Vector3(0, 0, lean));
+            Prim(PrimitiveType.Cylinder, "Tree Guard", parent, foot + new Vector3(0, 0.45f, 0), new Vector3(0.7f, 0.45f, 0.7f), Mat("TreeGuard", Hex("C9B79C"), 0.1f, null, PlasterTex()));
+            Vector3 crown = foot + new Vector3(-Mathf.Sign(foot.x) * 0.45f, h + 0.6f, 0);
+            for (int i = 0; i < 7; i++)
+            {
+                float a = i / 7f * Mathf.PI * 2f + (rng != null ? (float)rng.NextDouble() : 0f);
+                float rr = i == 0 ? 0f : 0.9f;
+                Vector3 offset = new Vector3(Mathf.Cos(a) * rr, (i == 0 ? 0.5f : Mathf.Sin(a * 1.7f) * 0.35f), Mathf.Sin(a) * rr * 1.2f);
+                float size = i == 0 ? 2.1f : 1.5f + (rng != null ? (float)rng.NextDouble() : 0.5f) * 0.5f;
+                Blob("Leaves", parent, crown + offset, new Vector3(size, size * 0.8f, size), leaves[i % leaves.Length]);
             }
         }
 
@@ -632,7 +700,11 @@ namespace LavaGalli.EditorTools
         {
             var plaster = PlasterTex();
             var wood = WoodTex();
-            var glass = Mat("WindowGlass", Hex("1E2A36"), 0.95f, null, null, null, 0.2f);
+            var glass = Mat("WindowGlass", Hex("4A6074"), 0.93f, null, null, null, 0.55f);  // metallic, so it mirrors the sunset sky
+            var curtainMats = new[] { Mat("CurtainRose", Hex("D96C75"), 0.2f), Mat("CurtainTeal", Hex("3F8F8A"), 0.2f), Mat("CurtainSaffron", Hex("E9A23B"), 0.2f), Mat("CurtainLilac", Hex("9C89B8"), 0.2f) };
+            var potMat = Mat("TerracottaPot", Hex("B5582E"), 0.2f);
+            var leafMats = new[] { Mat("LeafDark", Hex("2F6B2F"), 0.25f), Mat("LeafLight", Hex("5E9E3A"), 0.25f) };
+            var clothMats = new[] { Mat("Cloth0", Hex("E63946")), Mat("Cloth1", Hex("2A9D8F")), Mat("Cloth2", Hex("F4A261")), Mat("Cloth3", Hex("8338EC")), Mat("Cloth4", Hex("FFFFFF")) };
             var lit = Mat("WindowLit", Hex("FFD9A0"), 0.4f, Hex("FFB347") * 0.9f);
             var frame = Mat("WindowFrame", Hex("EFE8DA"), 0.25f);
             var shutterMats = new[] { Mat("ShutterGreen", Hex("2E7D5B"), 0.3f, null, wood), Mat("ShutterBlue", Hex("2F6690"), 0.3f, null, wood), Mat("ShutterMaroon", Hex("7A1F2B"), 0.3f, null, wood) };
@@ -698,14 +770,30 @@ namespace LavaGalli.EditorTools
                             float wz = z + 0.3f + spacing * (k + 0.5f);
                             double r = rng.NextDouble();
                             Prim(PrimitiveType.Cube, "Window Frame", parent, new Vector3(face - side * 0.03f, fy, wz), new Vector3(0.06f, 1.55f, 1.15f), frame);
-                            Material pane = r < 0.18 ? lit : r < 0.45 ? shutterMats[rng.Next(shutterMats.Length)] : glass;
+                            Material pane = r < 0.16 ? lit : r < 0.4 ? shutterMats[rng.Next(shutterMats.Length)] : glass;
                             Prim(PrimitiveType.Cube, "Window", parent, new Vector3(face - side * 0.07f, fy, wz), new Vector3(0.04f, 1.3f, 0.9f), pane);
+                            if (pane == glass && rng.NextDouble() < 0.5) // half-drawn curtain panel just in front of the pane
+                                Prim(PrimitiveType.Cube, "Curtain", parent, new Vector3(face - side * 0.096f, fy + 0.1f, wz + Lerp(-0.2f, 0.2f, (float)rng.NextDouble())),
+                                    new Vector3(0.01f, 1.05f, 0.42f), curtainMats[rng.Next(curtainMats.Length)]);
                             Prim(PrimitiveType.Cube, "Sill", parent, new Vector3(face - side * 0.12f, fy - 0.72f, wz), new Vector3(0.22f, 0.07f, 1.2f), frame);
+                            if (rng.NextDouble() < 0.22) // tulsi / money-plant pot on the sill
+                            {
+                                Prim(PrimitiveType.Cylinder, "Pot", parent, new Vector3(face - side * 0.14f, fy - 0.58f, wz + 0.3f), new Vector3(0.18f, 0.1f, 0.18f), potMat);
+                                Blob("Plant", parent, new Vector3(face - side * 0.14f, fy - 0.38f, wz + 0.3f), new Vector3(0.3f, 0.26f, 0.3f), leafMats[rng.Next(2)]);
+                            }
                         }
                         if (rng.NextDouble() < 0.22)
                         {
                             Prim(PrimitiveType.Cube, "Balcony", parent, new Vector3(face - side * 0.45f, fy - 0.8f, cz), new Vector3(0.9f, 0.12f, w * 0.65f), cornice);
                             Prim(PrimitiveType.Cube, "Railing", parent, new Vector3(face - side * 0.88f, fy - 0.35f, cz), new Vector3(0.04f, 0.8f, w * 0.65f), railing);
+                            if (rng.NextDouble() < 0.6) // washing drying on the railing
+                            {
+                                int clothes = rng.Next(2, 5);
+                                for (int c = 0; c < clothes; c++)
+                                    Prim(PrimitiveType.Cube, "Laundry", parent,
+                                        new Vector3(face - side * 0.92f, fy - 0.45f, cz - w * 0.28f + c * (w * 0.56f / Mathf.Max(1, clothes - 1))),
+                                        new Vector3(0.03f, Lerp(0.5f, 0.9f, (float)rng.NextDouble()), Lerp(0.5f, 0.8f, (float)rng.NextDouble())), clothMats[rng.Next(clothMats.Length)]);
+                            }
                         }
                     }
                     z += w;
@@ -748,7 +836,7 @@ namespace LavaGalli.EditorTools
                 {
                     float fx = -LaneHalfWidth + (i + 0.5f) * span / flags;
                     float sag = 0.35f * (1f - Mathf.Pow(fx / LaneHalfWidth, 2f)); // hang lower in the middle
-                    Prim(PrimitiveType.Cube, "Flag", parent, new Vector3(fx, y - 0.22f - sag, z), new Vector3(0.3f, 0.3f, 0.015f), flagMats[i % flagMats.Length], euler: new Vector3(0, 0, 45));
+                    Prim(PrimitiveType.Cube, "Flag", parent, new Vector3(fx, y - 0.16f - sag, z), new Vector3(0.19f, 0.19f, 0.015f), flagMats[i % flagMats.Length], euler: new Vector3(0, 0, 45));
                 }
                 if (rng.NextDouble() < 0.7)
                 {
@@ -825,13 +913,20 @@ namespace LavaGalli.EditorTools
         // ================================================================ helpers
 
         static GameObject Prim(PrimitiveType type, string name, Transform parent, Vector3 localPos, Vector3 scale, Material mat,
-            bool keepCollider = false, Vector3? euler = null)
+            bool keepCollider = false, Vector3? euler = null, float round = -1f)
         {
             var go = GameObject.CreatePrimitive(type);
             go.name = name;
             if (parent != null) go.transform.SetParent(parent, false);
             go.transform.localPosition = localPos;
-            go.transform.localScale = scale;
+            if (type == PrimitiveType.Cube && TryRoundedBox(scale, round, out var rounded))
+            {
+                // bake the size into a bevelled mesh instead of scaling a sharp cube
+                go.GetComponent<MeshFilter>().sharedMesh = rounded;
+                go.transform.localScale = Vector3.one;
+                if (keepCollider) go.GetComponent<BoxCollider>().size = Abs(scale);
+            }
+            else go.transform.localScale = scale;
             if (euler.HasValue) go.transform.localEulerAngles = euler.Value;
             if (!keepCollider) Object.DestroyImmediate(go.GetComponent<Collider>());
             go.GetComponent<Renderer>().sharedMaterial = mat;
